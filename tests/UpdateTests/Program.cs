@@ -44,16 +44,16 @@ static UpdateInfo? Release(string tag, bool prerelease = false, string? page = n
     UpdateChecker.ParseRelease(JsonSerializer.Serialize(new
     {
         tag_name = tag, draft = false, prerelease, body,
-        html_url = page ?? $"https://github.com/xenos1337/AirPlayServer/releases/tag/{tag}",
+        html_url = page ?? $"https://github.com/example/AirPlayServer/releases/tag/{tag}",
     }));
 
 Check(Release("v60000.0.1") is { Tag: "v60000.0.1", Notes: "Test notes" }, "Missing update.");
 Check(UpdateChecker.ParseRelease("""
     {"tag_name":"v60000.0.1","draft":false,"prerelease":false,
-     "html_url":"https://github.com/xenos1337/AirPlayServer/releases/tag/v60000.0.1"}
+     "html_url":"https://github.com/example/AirPlayServer/releases/tag/v60000.0.1"}
     """) is { Notes: "" }, "A release without notes should still be installable.");
 const string generated = "**Installer:** details\n## What's Changed\r\n" +
-    "* Fix audio in https://github.com/xenos1337/AirPlayServer/pull/42\n**Full Changelog**: url";
+    "* Fix audio in https://github.com/example/AirPlayServer/pull/42\n**Full Changelog**: url";
 Check(Release("v60000.0.1", body: generated)?.Notes == "• Fix audio #42", "Changelog hidden by setup instructions.");
 Check(Release("v60000.0.0") == null && Release("v1.0.0") == null, "Offered a downgrade.");
 Reject(() => Release("v60000.0.1", prerelease: true));
@@ -81,7 +81,11 @@ foreach (string scenario in scenarios)
     {
         foreach (string file in host)
         {
-            File.Copy(Path.Combine(build, file), Path.Combine(helper, file));
+            // The receiver hands its helper everything but the dependency list.
+            if (!file.EndsWith(".deps.json"))
+            {
+                File.Copy(Path.Combine(build, file), Path.Combine(helper, file));
+            }
             File.Copy(Path.Combine(AppContext.BaseDirectory, file), Path.Combine(receiver, file));
         }
         string data = Path.Combine(receiver, "airplay_settings.ini");
@@ -106,7 +110,8 @@ foreach (string scenario in scenarios)
             {
                 zip.CreateEntry("../../unexpected.txt");
             }
-            foreach (string file in new[] { "a.dll", "AirPlayCore.dll", "airplay2dll.dll", "dnssd.dll", "licenses/test.txt", "z.dll" })
+            foreach (string file in new[] { "a.dll", "AirPlayCore.dll", "airplay2dll.dll", "dnssd.dll", "licenses/test.txt",
+                "Microsoft.AspNetCore.Components.WebView.Wpf.dll", "WebView2Loader.dll", "wwwroot/index.html", "z.dll" })
             {
                 using StreamWriter writer = new(zip.CreateEntry(file).Open());
                 writer.Write("new");

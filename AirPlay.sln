@@ -28,6 +28,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MirrorSimAdapter", "MirrorS
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AirPlayLibSmokeTests", "tests\AirPlayLibSmokeTests\AirPlayLibSmokeTests.vcxproj", "{C1EADB10-766A-42E0-BA83-A61AD7C1F2B5}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AirPlayServerTests", "tests\AirPlayServerTests\AirPlayServerTests.csproj", "{3E1B7A40-6C0D-4F0E-9C59-2D8B0A7F4C12}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -92,6 +94,12 @@ Global
 		{C1EADB10-766A-42E0-BA83-A61AD7C1F2B5}.Release|x64.Build.0 = Release|x64
 		{C1EADB10-766A-42E0-BA83-A61AD7C1F2B5}.Release|x86.ActiveCfg = Release|Win32
 		{C1EADB10-766A-42E0-BA83-A61AD7C1F2B5}.Release|x86.Build.0 = Release|Win32
+		{3E1B7A40-6C0D-4F0E-9C59-2D8B0A7F4C12}.Debug|x64.ActiveCfg = Debug|x64
+		{3E1B7A40-6C0D-4F0E-9C59-2D8B0A7F4C12}.Debug|x64.Build.0 = Debug|x64
+		{3E1B7A40-6C0D-4F0E-9C59-2D8B0A7F4C12}.Debug|x86.ActiveCfg = Debug|x64
+		{3E1B7A40-6C0D-4F0E-9C59-2D8B0A7F4C12}.Release|x64.ActiveCfg = Release|x64
+		{3E1B7A40-6C0D-4F0E-9C59-2D8B0A7F4C12}.Release|x64.Build.0 = Release|x64
+		{3E1B7A40-6C0D-4F0E-9C59-2D8B0A7F4C12}.Release|x86.ActiveCfg = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

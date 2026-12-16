@@ -1,15 +1,13 @@
 # Visual Studio / C++ .gitignore
 
 # Build results
-AirPlayServer/lib
-/AirPlayServer-Desktop-Win-x64.zip
+AirPlayServer/lib/
 [Dd]ebug/
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/
 /x64/
 /x86/
-/AirPlayServer/lib/x86/
 [Ww][Ii][Nn]32/
 [Aa][Rr][Mm]/
 [Aa][Rr][Mm]64/

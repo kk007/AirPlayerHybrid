@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using Microsoft.Web.WebView2.Core;
 
 namespace AirPlayServer;
 
@@ -19,6 +20,7 @@ public partial class App : Application
     private const string InstanceMutexName = @"Local\AirPlayServer.Instance";
     private const string ActivateEventName = @"Local\AirPlayServer.Activate";
     private const string ActivatedEventName = @"Local\AirPlayServer.Activated";
+    private const string WebView2DownloadUrl = "https://developer.microsoft.com/microsoft-edge/webview2/";
     private const string BonjourDownloadUrl = "https://support.apple.com/kb/DL999";
     private const int LogPathBytes = 1024;
     private static readonly TimeSpan ActivationTimeout = TimeSpan.FromSeconds(10);
@@ -114,7 +116,7 @@ public partial class App : Application
             Shutdown();
             return;
         }
-        if (!StartDebugLog(args) || !await EnsureBonjour())
+        if (!StartDebugLog(args) || !EnsureWebView2() || !await EnsureBonjour())
         {
             Shutdown(1);
             return;
@@ -185,7 +187,7 @@ public partial class App : Application
                 return false;
             }
             problem = "AirPlay Server is already running but does not respond.\n\n" +
-                "End AirPlayServer.exe in Task Manager, then start it again.";
+                "End it in Task Manager, then start it again.";
         }
         catch (UnauthorizedAccessException)
         {
@@ -270,6 +272,35 @@ public partial class App : Application
         return Native.DebugStart(commandLine, path, LogPathBytes) != 0 ? Marshal.PtrToStringUTF8((nint)path) : null;
     }
 
+    // False if the interface cannot be shown; the user has been told why.
+    private static bool EnsureWebView2()
+    {
+        try
+        {
+            if (!string.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString()))
+            {
+                return true;
+            }
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+        }
+        OfferDownload("The Microsoft Edge WebView2 Runtime is not installed.\n\n" +
+            "AirPlay Server needs it to show its interface. Install it, then start AirPlay Server again.\n\n" +
+            "Open the WebView2 download page now?", WebView2DownloadUrl);
+        return false;
+    }
+
+    private static void OfferDownload(string question, string url)
+    {
+        MessageBoxResult download = MessageBox.Show(question, ProductName, MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (download == MessageBoxResult.Yes && !OpenExternal(url))
+        {
+            MessageBox.Show($"The download page could not be opened. Open it yourself:\n\n{url}",
+                ProductName, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     // False if the receiver cannot run because Bonjour is missing or stopped;
     // the user has been told why.
     private static async Task<bool> EnsureBonjour()
@@ -278,17 +309,10 @@ public partial class App : Application
         switch (status)
         {
             case Native.BonjourMissing:
-                MessageBoxResult download = MessageBox.Show(
-                    "Bonjour is not installed.\n\n" +
+                OfferDownload("Bonjour is not installed.\n\n" +
                     "AirPlay Server needs Apple's Bonjour so that devices can find this PC. " +
                     "Install it, then start AirPlay Server again.\n\n" +
-                    "Open the Bonjour download page now?",
-                    ProductName, MessageBoxButton.YesNo, MessageBoxImage.Warning);
-                if (download == MessageBoxResult.Yes && !OpenExternal(BonjourDownloadUrl))
-                {
-                    MessageBox.Show($"The download page could not be opened. Get Bonjour from:\n\n{BonjourDownloadUrl}",
-                        ProductName, MessageBoxButton.OK, MessageBoxImage.Warning);
-                }
+                    "Open the Bonjour download page now?", BonjourDownloadUrl);
                 return false;
             case Native.BonjourStopped:
             case Native.BonjourStartFailed:

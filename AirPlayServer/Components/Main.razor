@@ -1,0 +1,45 @@
+@inherits SessionComponent
+@inject IJSRuntime JS
+
+@if (Navigation.DiagnosticsOpen)
+{
+    <DiagnosticsPage />
+}
+else if (Receiver.VideoShown)
+{
+    <SessionPanel />
+}
+else if (Navigation.SettingsOpen)
+{
+    <SettingsPage />
+}
+else
+{
+    <Home />
+}
+
+@code {
+    private DotNetObjectReference<Main>? self;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("airplay.listenForShortcuts", self);
+        }
+    }
+
+    // Keys typed while the web view has the focus never reach the WPF window.
+    [JSInvokable]
+    public void OnShortcut(int virtualKey, bool ctrl, bool shift, bool alt)
+    {
+        Commands.HandleShortcut(virtualKey, ctrl, shift, alt);
+    }
+
+    public override void Dispose()
+    {
+        self?.Dispose();
+        base.Dispose();
+    }
+}

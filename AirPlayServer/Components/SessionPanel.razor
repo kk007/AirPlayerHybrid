@@ -1,0 +1,88 @@
+@inherits SessionComponent
+
+<aside class="panel" aria-label="Session controls">
+    <header>
+        <h2 title="@Sender">@Sender</h2>
+        <button class="icon" title="Hide controls (H)" aria-label="Hide controls" @onclick="Commands.HideControls">&#xE76C;</button>
+    </header>
+    <p class="stats">@Stats.VideoWidth × @Stats.VideoHeight &nbsp; @Stats.DisplayFps.ToString("0.0") fps &nbsp; @Stats.BitrateMbps.ToString("0.0") Mbps</p>
+    @if (Receiver.DroppingFrames)
+    {
+        <p class="warning">@Stats.DroppedFrames of @Stats.TotalFrames frames dropped</p>
+    }
+
+    <h3>View</h3>
+    <div class="buttons">
+        <button title="F" @onclick="Commands.ToggleFullscreen">Fullscreen</button>
+        <button title="Compact video window above other apps (P)" @onclick="Commands.TogglePictureInPicture">Picture in picture</button>
+        <button title="Rotate the video clockwise (R)" @onclick="Commands.Rotate">Rotate</button>
+        <button title="Return to fit-to-window at 0 degrees" disabled="@(Stats.Zoom <= 1.0001f && Stats.Rotation == 0)" @onclick="Receiver.ResetView">Reset view</button>
+    </div>
+    <div class="card">
+        <ToggleSwitch Label="Hide from screen capture"
+                      Description="Stays visible here; screen capture sees nothing and the clean feed goes black (Ctrl+Shift+H)"
+                      Checked="Capture.Privacy" CheckedChanged="Capture.SetPrivacy" />
+        @if (Capture.Failed)
+        {
+            <p class="warning" role="alert">Windows cannot hide this window from screen capture.</p>
+        }
+    </div>
+
+    <h3>Screen Cast</h3>
+    <div class="card">
+        <ToggleSwitch Label="Screen Cast mode" Description="Exposes a clean video source for OBS and Discord"
+                      Checked="Receiver.ScreenCast"
+                      CheckedChanged="on => Receiver.SetScreenCast(on, Receiver.HideInterface, Receiver.CropToVideo)" />
+        @if (Receiver.ScreenCast)
+        {
+            <ToggleSwitch Label="Hide interface from screen capture" Checked="Receiver.HideInterface"
+                          CheckedChanged="on => Receiver.SetScreenCast(true, on, Receiver.CropToVideo)" />
+            <ToggleSwitch Label="Crop clean feed to video" Checked="Receiver.CropToVideo"
+                          CheckedChanged="on => Receiver.SetScreenCast(true, Receiver.HideInterface, on)" />
+            <small>In OBS or Discord, share the window "AirPlay Receiver - Clean Feed".</small>
+            @if (Receiver.CleanFeedMissing)
+            {
+                <p class="warning">The clean feed is waiting for its renderer to start.</p>
+            }
+        }
+    </div>
+
+    <h3>Playback</h3>
+    <div class="card">
+        <fieldset>
+            <legend>Quality</legend>
+            <div class="segments">
+                @for (int i = 0; i < Qualities.Length; i++)
+                {
+                    int preset = i;
+                    <label>
+                        <input type="radio" name="quality" checked="@(Receiver.Quality == preset)" @onchange="() => Receiver.SetQuality(preset)" />
+                        <span>@Qualities[preset].Name</span>
+                    </label>
+                }
+            </div>
+        </fieldset>
+        <small>@Qualities[Receiver.Quality].Detail</small>
+    </div>
+    <div class="card">
+        <div>Output volume</div>
+        <VolumeSlider />
+        <small>Sender @Percent(Stats.SenderVolume)% &nbsp; Input @Percent(Stats.InputLevel)%</small>
+    </div>
+
+    <button class="wide" title="F1" @onclick="() => Navigation.ShowDiagnostics(true)">Diagnostics</button>
+    <button class="wide" @onclick="Receiver.Disconnect">Disconnect</button>
+</aside>
+
+@code {
+    private static readonly (string Name, string Detail)[] Qualities =
+    [
+        ("30 fps", "Shows at most 30 frames per second."),
+        ("60 fps", "Shows up to 60 frames per second at an even pace."),
+        ("Low latency", "Shows every frame as soon as it arrives. Motion can judder on uneven Wi-Fi."),
+    ];
+
+    private ApStats Stats => Receiver.Stats;
+
+    private string Sender => Receiver.SenderName.Length > 0 ? Receiver.SenderName : "AirPlay session";
+}

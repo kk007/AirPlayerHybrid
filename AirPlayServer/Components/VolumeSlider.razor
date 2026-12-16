@@ -1,0 +1,17 @@
+@inherits SessionComponent
+
+<div class="volume">
+    <span class="icon" aria-hidden="true">&#xE767;</span>
+    <input type="range" min="0" max="100" aria-label="Volume on this PC" title="Playback volume on this PC" value="@Receiver.Volume" @oninput="OnVolume" />
+    <output>@Receiver.Volume%</output>
+</div>
+
+@code {
+    private void OnVolume(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value as string, out int volume))
+        {
+            Receiver.SetVolume(volume);
+        }
+    }
+}

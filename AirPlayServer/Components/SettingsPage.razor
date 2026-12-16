@@ -1,0 +1,163 @@
+@inherits SessionComponent
+@inject SettingsEditor Editor
+
+<main class="page">
+    <header>
+        <button class="icon" title="Back (Esc)" aria-label="Back" @ref="back" @onclick="() => Navigation.ShowSettings(false)">&#xE72B;</button>
+        <h1>Settings</h1>
+    </header>
+    @if (Saver.Error.Length > 0)
+    {
+        <p class="error" role="alert">Settings could not be saved, so changes last until AirPlay Server closes. @Saver.Error</p>
+    }
+
+    <h3>Receiver</h3>
+    <div class="card setting">
+        <label for="name">
+            Receiver name
+            <small>
+                Shown in Screen Mirroring. An empty box means @(Editor.DefaultIsHostName ? $"the PC name, {Editor.DefaultName}" : Editor.DefaultName).
+                Changes apply automatically when disconnected.
+            </small>
+        </label>
+        @* The text is never changed from here, which would disturb input methods. *@
+        <input id="name" type="text" spellcheck="false" autocomplete="off" value="@initialName" @oninput="OnName" />
+        @if (nameProblem.Length > 0)
+        {
+            <p class="warning" role="alert">@nameProblem The receiver keeps its current name.</p>
+        }
+    </div>
+    <div class="card setting">
+        <label for="resolution">
+            AirPlay resolution
+            <small>Resolution macOS uses for a new mirrored display. Applied while idle; reconnect from macOS after changing it.</small>
+        </label>
+        <select id="resolution" @bind:get="Resolution" @bind:set="OnResolution">
+            <option value="monitor">Match monitor (@monitor.Width × @monitor.Height)</option>
+            <option value="custom">Custom</option>
+        </select>
+        @if (!Options.MatchReceiverMonitor)
+        {
+            <div class="size">
+                <input type="text" inputmode="numeric" maxlength="4" aria-label="Custom width in pixels" @bind="width" @bind:event="oninput" @onchange="OnSize" />
+                ×
+                <input type="text" inputmode="numeric" maxlength="4" aria-label="Custom height in pixels" @bind="height" @bind:event="oninput" @onchange="OnSize" />
+            </div>
+            <p class="@(SettingsEditor.IsValidSize(width, height) ? "hint" : "warning")">
+                @(SettingsEditor.IsValidSize(width, height) ? "" : "Not applied. ")Width @Settings.MinReceiverWidth–@Settings.MaxReceiverWidth and
+                height @Settings.MinReceiverHeight–@Settings.MaxReceiverHeight pixels, even numbers.
+            </p>
+        }
+    </div>
+
+    <h3>Viewer</h3>
+    <div class="card">
+        <ToggleSwitch Label="Enter fullscreen when a device connects" Description="Use borderless fullscreen for each new AirPlay session"
+                      Checked="Options.AutoFullscreenOnConnect" CheckedChanged="on => Editor.Change(s => s.AutoFullscreenOnConnect = on)" />
+    </div>
+    <div class="card">
+        <ToggleSwitch Label="Hide to system tray when closing the window"
+                      Description="When idle, the close button hides the window; use Quit here or in the tray menu to exit"
+                      Checked="Options.MinimizeOnClose" CheckedChanged="on => Editor.Change(s => s.MinimizeOnClose = on)" />
+    </div>
+    <div class="card">
+        <ToggleSwitch Label="Hide to system tray after disconnecting"
+                      Description="Keep the receiver running in the system tray when an AirPlay session ends"
+                      Checked="Options.HideToTrayOnDisconnect" CheckedChanged="on => Editor.Change(s => s.HideToTrayOnDisconnect = on)" />
+    </div>
+
+    <h3>Startup</h3>
+    <div class="card">
+        <ToggleSwitch Label="Start AirPlay Server when you sign in" Description="Starts in the system tray for the current user"
+                      Checked="autoStart" CheckedChanged="OnAutoStart" />
+    </div>
+
+    <h3>Updates</h3>
+    <UpdateNotice />
+    <div class="card row">
+        <div>
+            Version @Updates.CurrentVersion
+            <small>@(Options.LastUpdateCheck is DateTimeOffset check ? $"Last checked {check.LocalDateTime:dd MMM yyyy, HH:mm}" : "Never checked")</small>
+            <small role="status">@UpdateStatus</small>
+        </div>
+        <button disabled="@(!Updates.Enabled || Updates.Working)" @onclick="() => Updates.CheckAsync(true)">Check for updates</button>
+    </div>
+    <div class="card">
+        <ToggleSwitch Label="Allow update checks" Description="Check GitHub once a day or when you ask."
+                      Checked="Options.CheckForUpdates" CheckedChanged="on => Updates.SetOptions(on, Options.AutoUpdate)" />
+    </div>
+    <div class="card">
+        <ToggleSwitch Label="Update automatically in the background when idle"
+                      Description="Waits three minutes after a session. Asks first if Windows needs approval."
+                      Disabled="!Updates.Enabled" Checked="Options.AutoUpdate"
+                      CheckedChanged="on => Updates.SetOptions(Options.CheckForUpdates, on)" />
+    </div>
+
+    <h3>Security</h3>
+    <div class="card">
+        <ToggleSwitch Label="Require PIN"
+                      Description="@(Options.RequirePin ? "New connections need your approval. After you allow one, this app shows a 4-digit PIN." : "Off - devices on your network can connect.")"
+                      Checked="Options.RequirePin" CheckedChanged="on => Editor.Change(s => s.RequirePin = on)" />
+        @if (Options.RequirePin)
+        {
+            <p class="warning">PIN approval is unreliable with MacBooks/macOS.</p>
+        }
+    </div>
+    @if (Options.RequirePin)
+    {
+        <div class="card">
+            <ToggleSwitch Label="Hide PIN from screen capture" Description="Hides the PIN window from screen capture before the PIN is shown"
+                          Checked="Options.HidePin" CheckedChanged="on => Editor.Change(s => s.HidePin = on)" />
+        </div>
+    }
+
+    <button class="quit" @onclick="Commands.Quit">Quit AirPlay Server</button>
+</main>
+
+@code {
+    private ElementReference back;
+    private string initialName = "";
+    private string nameProblem = "";
+    private string width = "";
+    private string height = "";
+    private (int Width, int Height) monitor;
+    private bool autoStart;
+
+    private Settings Options => Editor.Current;
+
+    private string Resolution => Options.MatchReceiverMonitor ? "monitor" : "custom";
+
+    private string UpdateStatus => !Updates.Supported ? "Updates are available for x64 release builds."
+        : !Updates.Enabled ? "Update checks are off." : Updates.Status;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        initialName = Options.DeviceName;
+        width = $"{Options.CustomWidth}";
+        height = $"{Options.CustomHeight}";
+        monitor = Commands.GetMonitorSize();
+        autoStart = Settings.QueryAutoStart();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await back.FocusAsync();
+        }
+    }
+
+    private void OnName(ChangeEventArgs e) => nameProblem = Editor.SetName(e.Value as string ?? "");
+
+    private void OnResolution(string? value) => Editor.Change(s => s.MatchReceiverMonitor = value == "monitor");
+
+    // Anything but a complete, valid pair stays in the boxes to be finished.
+    private void OnSize() => Editor.SetCustomSize(width, height);
+
+    private void OnAutoStart(bool on)
+    {
+        Settings.ApplyAutoStart(on);
+        autoStart = Settings.QueryAutoStart();
+    }
+}

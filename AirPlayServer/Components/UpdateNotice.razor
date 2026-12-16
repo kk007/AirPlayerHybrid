@@ -1,0 +1,51 @@
+@inherits SessionComponent
+
+@if (Updates.Available is UpdateInfo update)
+{
+    <section class="card update" aria-label="Update">
+        <strong>@App.ProductName @update.Tag is available</strong>
+        <p>
+            You have v@(Updates.CurrentVersion). The receiver restarts after any active session ends.
+            @if (Updates.NeedsApproval)
+            {
+                <text>Windows will ask for administrator permission.</text>
+            }
+        </p>
+        @if (Updates.AvailableFailed)
+        {
+            <p class="warning" role="alert">The update couldn’t be installed. Try again or download it from GitHub.</p>
+        }
+        <details>
+            <summary>Release notes</summary>
+            <div class="notes">@(update.Notes.Length > 0 ? update.Notes : "No release notes were provided.")</div>
+        </details>
+        @* Opens in the default browser. *@
+        <a href="@update.PageUrl">View on GitHub</a>
+        <div class="actions">
+            <button @onclick="Updates.Skip">Skip this version</button>
+            <span></span>
+            <button @onclick="Updates.Later">Later</button>
+            <button class="accent" @onclick="Install">Update now</button>
+        </div>
+    </section>
+}
+else if (Updates.Working && Updates.Installing)
+{
+    <section class="card" role="status">@Updates.Status</section>
+}
+else if (Updates.UpdatedVersion.Length > 0)
+{
+    <section class="card row" role="status">
+        <span>Updated to @Updates.UpdatedVersion</span>
+        <button class="icon" title="Dismiss" aria-label="Dismiss" @onclick="Updates.DismissUpdated">&#xE711;</button>
+    </section>
+}
+
+@code {
+    private Task Install()
+    {
+        // The update waits for the settings to be closed.
+        Navigation.ShowSettings(false);
+        return Updates.InstallAsync();
+    }
+}

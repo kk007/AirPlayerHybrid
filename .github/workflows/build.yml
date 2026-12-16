@@ -54,7 +54,11 @@ jobs:
 
       - name: Build solution (Release|x64)
         shell: pwsh
-        run: msbuild AirPlay.sln /restore /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 "/p:Version=$env:APP_VERSION" /m
+        run: msbuild AirPlay.sln /restore /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 "/p:Version=$env:APP_VERSION" "/p:UpdateRepository=$env:GITHUB_REPOSITORY" /m
+
+      - name: Run unit tests
+        shell: pwsh
+        run: dotnet test tests/AirPlayServerTests/AirPlayServerTests.csproj -c Release -p:Platform=x64 --no-build
 
       - name: Verify update checks, portable replacement and rollback
         shell: pwsh
@@ -113,7 +117,13 @@ jobs:
           $desktopDir = Join-Path $env:RUNNER_TEMP 'AirPlayServer-Portable-x64'
           "STAGING_DIR=$desktopDir" >> $env:GITHUB_ENV
           New-Item -ItemType Directory -Force -Path $desktopDir | Out-Null
-          foreach ($fileName in @('AirPlayServer.exe', 'AirPlayServer.dll', 'AirPlayServer.runtimeconfig.json', 'AirPlayServer.deps.json', 'AirPlayCore.dll', 'airplay2dll.dll', 'dnssd.dll', 'SDL2.dll', 'avcodec-62.dll', 'avutil-60.dll', 'swscale-9.dll', 'msys-2.0.dll')) {
+          # Publishing adds the interface's files (wwwroot), which a build leaves in the source tree.
+          msbuild AirPlayServer/AirPlayServer.csproj /t:Publish /p:NoBuild=true /p:Configuration=Release /p:Platform=x64 /p:DebugType=none "/p:Version=$env:APP_VERSION" "/p:UpdateRepository=$env:GITHUB_REPOSITORY" "/p:PublishDir=$desktopDir/"
+          if ($LASTEXITCODE -ne 0) { throw "Publishing failed with exit code $LASTEXITCODE." }
+          foreach ($required in @('AirPlayServer.exe', 'WebView2Loader.dll', 'wwwroot/index.html')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $desktopDir $required))) { throw "The published app is missing $required." }
+          }
+          foreach ($fileName in @('AirPlayCore.dll', 'airplay2dll.dll', 'dnssd.dll', 'SDL2.dll', 'avcodec-62.dll', 'avutil-60.dll', 'swscale-9.dll', 'msys-2.0.dll')) {
             Copy-Item -LiteralPath (Join-Path 'x64/Release' $fileName) -Destination $desktopDir -ErrorAction Stop
           }
           Copy-Item -LiteralPath 'LICENSE', 'THIRD_PARTY_NOTICES.md' -Destination $desktopDir
@@ -137,7 +147,7 @@ jobs:
           choco install innosetup --no-progress -y
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed with exit code $LASTEXITCODE." }
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-          & $iscc /Q "/DAppVersion=$env:APP_VERSION" "/DSourceDir=$env:STAGING_DIR" "/O$PWD" installer\AirPlayServer.iss
+          & $iscc /Q "/DAppVersion=$env:APP_VERSION" "/DSourceDir=$env:STAGING_DIR" "/DRepoUrl=$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY" "/DPublisher=$env:GITHUB_REPOSITORY_OWNER" "/O$PWD" installer\AirPlayServer.iss
           if ($LASTEXITCODE -ne 0) { throw "Installer build failed with exit code $LASTEXITCODE." }
           $hash = (Get-FileHash -Algorithm SHA256 'AirPlayServer-Setup-x64.exe').Hash.ToLowerInvariant()
           Set-Content -Path 'AirPlayServer-Setup-x64.sha256' -Value "$hash  AirPlayServer-Setup-x64.exe" -NoNewline
@@ -181,7 +191,7 @@ jobs:
           body: |
             **Installer:** `AirPlayServer-Setup-x64.exe` installs AirPlay Server, the .NET 10 Desktop Runtime if needed, and a Windows Firewall rule.
             **Portable:** `AirPlayServer-Portable-x64.zip` runs from any folder and needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64).
-            Both need [Bonjour for Windows](https://support.apple.com/kb/DL999).
+            Both need [Bonjour for Windows](https://support.apple.com/kb/DL999) and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 includes.
 
             FFmpeg 8.1.2 corresponding source: [download](https://github.com/xenos1337/AirPlayServer/releases/download/v1.2.5/ffmpeg-8.1.2.tar.xz) ([SHA-256](https://github.com/xenos1337/AirPlayServer/releases/download/v1.2.5/ffmpeg-8.1.2.tar.xz.sha256)).
           fail_on_unmatched_files: true

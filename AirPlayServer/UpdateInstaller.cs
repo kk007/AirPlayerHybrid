@@ -17,8 +17,10 @@ internal sealed class UpdateInstaller : IDisposable
 {
     internal enum Restart { Normal = 0x4150, Minimized, Maximized, Tray }
 
-    internal static readonly string[] HostFiles =
-        ["AirPlayServer.exe", "AirPlayServer.dll", "AirPlayServer.deps.json", "AirPlayServer.runtimeconfig.json"];
+    // Enough to run the helper. AirPlayServer.deps.json is left out: with it, .NET
+    // refuses to start unless every assembly of the interface is there as well.
+    internal static readonly string[] HelperFiles =
+        ["AirPlayServer.exe", "AirPlayServer.dll", "AirPlayServer.runtimeconfig.json"];
     private const string UninstallKey =
         @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{0EEFE65C-D34E-468F-B0B0-3D05190DB85B}_is1";
     private const string Setup = "AirPlayServer-Setup-x64.exe";
@@ -61,7 +63,7 @@ internal sealed class UpdateInstaller : IDisposable
         string hash = await UpdateChecker.DownloadAsync(update, Path.Combine(directory, package), cancellation);
         cancellation.ThrowIfCancellationRequested();
         File.WriteAllText(Path.Combine(directory, "notes.txt"), update.Notes);
-        foreach (string file in HostFiles)
+        foreach (string file in HelperFiles)
         {
             File.Copy(Path.Combine(AppContext.BaseDirectory, file), Path.Combine(directory, file));
         }

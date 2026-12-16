@@ -25,7 +25,9 @@ internal sealed class PortableUpdate(string destination) : IDisposable
             throw new InvalidDataException("Unexpected portable archive contents.");
         }
         archive.ExtractToDirectory(Staged);
-        foreach (string name in UpdateInstaller.HostFiles.Concat(["AirPlayCore.dll", "airplay2dll.dll", "dnssd.dll"]))
+        foreach (string name in UpdateInstaller.HelperFiles.Concat(["AirPlayServer.deps.json", "AirPlayCore.dll",
+            "airplay2dll.dll", "dnssd.dll", "Microsoft.AspNetCore.Components.WebView.Wpf.dll", "WebView2Loader.dll",
+            "wwwroot/index.html"]))
         {
             if (!File.Exists(Path.Combine(Staged, name)))
             {

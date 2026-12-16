@@ -23,6 +23,24 @@ releases link to that copy instead of uploading it again. Keep those source
 assets available while distributing this FFmpeg build. If the FFmpeg version or
 patches change, publish the matching source and update these links.
 
+## ASP.NET Core Blazor and Microsoft.Extensions
+
+The interface uses Blazor Hybrid (`Microsoft.AspNetCore.*`, `Microsoft.JSInterop`
+and `Microsoft.Extensions.*`).
+
+- Copyright: .NET Foundation and Contributors
+- License: MIT
+- Upstream project: <https://github.com/dotnet/aspnetcore>
+
+## Microsoft Edge WebView2 SDK
+
+The `Microsoft.Web.WebView2.*` assemblies and `WebView2Loader.dll` host the
+interface. The WebView2 Runtime itself is not distributed with the app.
+
+- Copyright: Microsoft Corporation
+- License: BSD-3-Clause
+- Package: <https://www.nuget.org/packages/Microsoft.Web.WebView2>
+
 ## libplist
 
 The receiver contains libplist code for parsing AirPlay binary property lists.

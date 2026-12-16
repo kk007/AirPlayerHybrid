@@ -1,0 +1,64 @@
+@inherits SessionComponent
+
+<section class="card" aria-label="Now playing">
+    <div class="track">
+        <div class="cover">
+            <span class="icon" aria-hidden="true">&#xE8D6;</span>
+            @if (CoverSource is string source)
+            {
+                <img src="@source" alt="" />
+            }
+        </div>
+        <div>
+            <strong class="ellipsis" title="@Title">@Title</strong>
+            <p class="ellipsis" title="@Detail">@Detail</p>
+        </div>
+    </div>
+
+    @if (Receiver.CanRemoteControl)
+    {
+        <div class="transport">
+            <button class="icon" title="Previous track" aria-label="Previous track" @onclick="() => Receiver.SendCommand(RemoteCommand.Previous)">&#xE892;</button>
+            <button class="icon accent" title="Play or pause" aria-label="Play or pause" @onclick="() => Receiver.SendCommand(RemoteCommand.PlayPause)">&#xE768;&#xE769;</button>
+            <button class="icon" title="Next track" aria-label="Next track" @onclick="() => Receiver.SendCommand(RemoteCommand.Next)">&#xE893;</button>
+        </div>
+        <div class="row">
+            <span class="ellipsis">Volume on @Sender &nbsp;@Percent(Receiver.Stats.SenderVolume)%</span>
+            <span>
+                <button class="icon" title="Turn the device down" aria-label="Turn the device down" @onclick="() => Receiver.SendCommand(RemoteCommand.VolumeDown)">&#xE738;</button>
+                <button class="icon" title="Turn the device up" aria-label="Turn the device up" @onclick="() => Receiver.SendCommand(RemoteCommand.VolumeUp)">&#xE710;</button>
+            </span>
+        </div>
+    }
+
+    <div>Volume on this PC</div>
+    <VolumeSlider />
+</section>
+
+@code {
+    private byte[]? encodedCover;
+    private string? coverSource;
+
+    private string Title => Receiver.TrackTitle.Length > 0 ? Receiver.TrackTitle : "Unknown track";
+
+    private string Detail => string.Join(" · ", new[] { Receiver.TrackArtist, Receiver.TrackAlbum }.Where(text => text.Length > 0));
+
+    private string Sender => Receiver.SenderName.Length > 0 ? Receiver.SenderName : "the device";
+
+    // Encoded once per image; this renders several times a second. The image is
+    // only ever decoded by the sandboxed web view.
+    private string? CoverSource
+    {
+        get
+        {
+            if (Receiver.CoverArt != encodedCover)
+            {
+                encodedCover = Receiver.CoverArt;
+                coverSource = encodedCover is byte[] image
+                    ? $"data:image/{(image[0] == 0xFF ? "jpeg" : "png")};base64,{Convert.ToBase64String(image)}"
+                    : null;
+            }
+            return coverSource;
+        }
+    }
+}

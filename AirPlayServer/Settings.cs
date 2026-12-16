@@ -49,7 +49,7 @@ internal sealed class Settings
     public bool ScreenCastCropToVideo = true;
     public bool RequirePin;
     public bool HidePin = true;
-    // The volume the user last chose; see MainWindow for the one in effect.
+    // The volume the user last chose; see ReceiverService for the one in effect.
     public int LocalVolume = 100;
     public bool CheckForUpdates = true;
     public bool AutoUpdate;

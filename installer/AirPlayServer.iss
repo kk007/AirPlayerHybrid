@@ -1,6 +1,7 @@
 ; Inno Setup script for the AirPlay Server installer.
 ; CI compiles it with:
-;   ISCC /DAppVersion=1.2.3 /DSourceDir=<staged release files> /O<output dir> installer\AirPlayServer.iss
+;   ISCC /DAppVersion=1.2.3 /DSourceDir=<staged release files> /DRepoUrl=<repository URL>
+;     /DPublisher=<repository owner> /O<output dir> installer\AirPlayServer.iss
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -8,10 +9,15 @@
 #ifndef SourceDir
   #define SourceDir "..\x64\Release"
 #endif
+#ifndef RepoUrl
+  #define RepoUrl "https://github.com"
+#endif
+#ifndef Publisher
+  #define Publisher "AirPlay Server"
+#endif
 
 #define AppName "AirPlay Server"
 #define AppExe "AirPlayServer.exe"
-#define RepoUrl "https://github.com/xenos1337/AirPlayServer"
 #define DotNetInstaller "windowsdesktop-runtime-win-x64.exe"
 
 [Setup]
@@ -19,7 +25,7 @@ AppId={{0EEFE65C-D34E-468F-B0B0-3D05190DB85B}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=xenos1337
+AppPublisher={#Publisher}
 AppPublisherURL={#RepoUrl}
 AppSupportURL={#RepoUrl}/issues
 AppUpdatesURL={#RepoUrl}/releases

@@ -124,7 +124,7 @@ iOS Device                           Windows PC
 
 The video child window belongs to this thread and is hosted inside the WPF
 window with an HwndHost. All other UI (home screen, controls, settings, PIN
-prompt, tray) is WPF on the UI thread.
+prompt, tray) runs on the WPF UI thread; the pages are Blazor in a WebView2.
 ```
 
 ---

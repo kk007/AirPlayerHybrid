@@ -2,7 +2,7 @@
 
 AirPlayServer receives AirPlay video, audio, and screen mirroring on Windows.
 
-This project is an updated fork of [fingergit/airplay2-win](https://github.com/fingergit/airplay2-win).
+Its interface is a Blazor Hybrid app in a WPF window. It is based on [xenos1337/AirPlayServer](https://github.com/xenos1337/AirPlayServer), an updated fork of [fingergit/airplay2-win](https://github.com/fingergit/airplay2-win).
 
 ## Main Screen
 <div align="center">
@@ -11,13 +11,13 @@ This project is an updated fork of [fingergit/airplay2-win](https://github.com/f
 
 ## Settings
 <div align="center">
-    <img width="420" src="docs/images/settings.png" alt="Settings window" />
+    <img width="760" src="docs/images/settings.png" alt="Settings page" />
 </div>
 
 ## Install
 
 1. Install [Bonjour for Windows](https://support.apple.com/kb/DL999) if it is not already installed. iTunes also includes Bonjour.
-2. From the [latest release](https://github.com/xenos1337/AirPlayServer/releases/latest), download one of:
+2. From the [latest release](../../releases/latest), download one of:
    - `AirPlayServer-Setup-x64.exe`: the installer. It also installs the .NET 10 Desktop Runtime if needed and allows the app through Windows Firewall.
    - `AirPlayServer-Portable-x64.zip`: extract it anywhere and run `AirPlayServer.exe`. Needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64).
 
@@ -27,7 +27,7 @@ Only one AirPlayServer runs at a time. Starting it again brings the running wind
 
 ### Updates
 
-Release builds check GitHub daily. The update window shows the release notes. **Update now** downloads the installer or portable ZIP for this copy, verifies its SHA-256 checksum and restarts the receiver when the session and any PIN prompt have ended. **Later** waits until the next check. **Skip this version** also skips background installation of that release.
+Release builds check GitHub daily. The home screen offers a new version with its release notes. **Update now** downloads the installer or portable ZIP for this copy, verifies its SHA-256 checksum and restarts the receiver when the session and any PIN prompt have ended. **Later** waits until the next check. **Skip this version** also skips background installation of that release.
 
 Open **Settings → Updates** to see your version and the last check. **Check for updates** offers even a skipped release. Turn off **Allow update checks** to disable all checks and background updates.
 
@@ -39,6 +39,7 @@ Portable copies need a writable folder. If Windows needs administrator approval 
 
 - Windows 10 or later, x64
 - [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64)
+- [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 includes. The app tells you at startup if it is missing
 - Apple Bonjour for Windows, used for device discovery over mDNS
 
 ## Features
@@ -107,7 +108,7 @@ Enable `Require PIN` in `Settings` to approve new connections with a temporary f
 | Left-drag while zoomed | Pan the video |
 | Mouse movement | Show the cursor; it hides after five seconds |
 
-While a device is connected, the session controls are shown in a panel beside the video. Hide it with the arrow button at its top or `H`; the arrow on the right edge brings it back. Closing the window during a session ends the session and returns to the home screen. They include `Hide from captures`, which keeps the receiver visible on the local monitor, excludes its window from supported Windows capture APIs, and sends a black frame to the clean feed. Turn the switch off or press `Ctrl+Shift+H` to end it.
+While a device is connected, the session controls are shown in a panel beside the video. Hide it with the arrow button at its top or `H`; the arrow on the right edge brings it back. Closing the window during a session ends the session and returns to the home screen. They include `Hide from screen capture`, which keeps the receiver visible on the local monitor, excludes its window from supported Windows capture APIs, and sends a black frame to the clean feed. Turn the switch off or press `Ctrl+Shift+H` to end it.
 
 Select `Picture in picture` or press `P` to open a small, borderless window that stays above other apps. PiP keeps the current device's aspect ratio when resized. Drag the strip along the top to move it, and use its close button or press `P` again to restore the previous window size, position, and maximized state. PiP also closes when the device disconnects.
 
@@ -125,7 +126,7 @@ In Discord, open `Share Your Screen`, choose `Applications`, and select `AirPlay
 
 The clean feed follows rotation, zoom, pan, and receiver window resizing. `Crop clean feed to video` removes letterboxing and pillarboxing. AirPlayServer hides the clean feed between sessions and restores it after a device reconnects.
 
-`Hide interface from captures` excludes the local receiver from supported Display Capture paths on Windows 10 version 2004 and later. It is meant to keep controls out of a presentation. It is not DRM. Use Window Capture in OBS for the clean feed.
+`Hide interface from screen capture` excludes the local receiver from supported Display Capture paths on Windows 10 version 2004 and later. It is meant to keep controls out of a presentation. It is not DRM. Use Window Capture in OBS for the clean feed.
 
 `Output volume` is the receiver's own volume on top of the sender's. Each new connection starts it at 30% or lower so a sender at full volume does not start loud; turn it up from the session controls.
 
@@ -165,13 +166,13 @@ Mirror timing requests use a 300 ms response window and a three-second cadence. 
 ## Build from source
 
 The native projects target Visual Studio 2026 with the v145 toolset and a Windows 10 SDK.
-The user interface is a WPF app and needs the .NET 10 SDK.
+The user interface is a Blazor Hybrid app in WPF and needs the .NET 10 SDK.
 With Visual Studio 2022, build from a Developer Command Prompt using
 `msbuild AirPlay.sln /restore /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /m`.
 
 1. Clone the repository
    ```bash
-   git clone https://github.com/xenos1337/AirPlayServer.git
+   git clone https://github.com/kk007/AirPlayerHybrid.git
    ```
 
 2. Open `AirPlay.sln` in Visual Studio.
@@ -180,19 +181,23 @@ With Visual Studio 2022, build from a Developer Command Prompt using
 
 The Debug executable is written to `x64\Debug\AirPlayServer.exe`.
 
-Local builds use version `0.0.0` and skip update checks. After building Release for x64, run `dotnet run --project tests/UpdateTests/UpdateTests.csproj -c Release -- x64/Release` to test the updater against disposable copies without installing anything.
+Run the unit tests with `dotnet test tests/AirPlayServerTests/AirPlayServerTests.csproj -p:Platform=x64`.
+
+Local builds use version `0.0.0` and skip update checks. Release builds look for updates in the GitHub repository whose workflow built them. After building Release for x64, run `dotnet run --project tests/UpdateTests/UpdateTests.csproj -c Release -- x64/Release` to test the updater against disposable copies without installing anything.
 
 ## Project layout
 
 ```text
 AirPlayServer/
-|-- AirPlayServer/           # WPF app (.NET 10): windows, settings, tray
-|   |-- MainWindow.xaml      # Home screen, video host, and session controls
-|   |-- SettingsWindow.xaml  # Receiver, updates and security settings
+|-- AirPlayServer/           # Blazor Hybrid app in WPF (.NET 10)
+|   |-- MainWindow.xaml      # Video host and web view, side by side
+|   |-- Components/          # Home, session controls, settings, diagnostics
+|   |-- Services/            # State and logic behind the pages
+|   |-- wwwroot/             # Page, styles and shortcut script
 |   |-- UpdateInstaller.cs   # Verified installer and portable update handoff
 |   `-- Native.cs            # Interop with AirPlayCore.dll
 |-- AirPlayCore/             # Native DLL: receiver, SDL2 video, and audio
-|   |-- AirPlayCore.h        # C API used by the WPF app
+|   |-- AirPlayCore.h        # C API used by the app
 |   |-- CSDLPlayer.cpp       # Video and audio playback on a render thread
 |   |-- CAirServer.cpp       # AirPlay server wrapper
 |   `-- CAirServerCallback.cpp
@@ -200,7 +205,7 @@ AirPlayServer/
 |   `-- lib/                 # RAOP, pairing, crypto, and codecs
 |-- airplay2dll/             # DLL wrapper and FFmpeg H.264 decoder
 |-- MirrorSimAdapter/        # Headless JSONL adapter
-|-- tests/                   # Codec, protocol and update smoke tests
+|-- tests/                   # Unit, codec, protocol and update tests
 |-- dnssd/                   # Bonjour discovery DLL
 |-- external/                # SDL2, FFmpeg, and other dependencies
 `-- AirPlay.sln
@@ -221,6 +226,6 @@ license locations.
 
 ## Credits
 
-Thanks to [fingergit](https://github.com/fingergit/airplay2-win) and the AirPlay reverse engineering community.
+Thanks to [xenos1337](https://github.com/xenos1337/AirPlayServer), [fingergit](https://github.com/fingergit/airplay2-win) and the AirPlay reverse engineering community.
 
 This is an unofficial implementation. Apple, AirPlay, and related trademarks belong to Apple Inc.

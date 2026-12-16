@@ -1,0 +1,102 @@
+@inherits SessionComponent
+
+<main class="home">
+    <div class="icon hero" aria-hidden="true">&#xEC15;</div>
+    <h1>@Text.Title</h1>
+    <p>@Text.Detail</p>
+
+    <div class="stack">
+        @if (Receiver.PlayingAudioOnly)
+        {
+            <NowPlaying />
+        }
+
+        <div class="card receiver">
+            <span class="dot @StatusClass"></span>
+            <strong class="ellipsis" title="@Receiver.ReceiverName">@Receiver.ReceiverName</strong>
+            <span>@StatusText</span>
+            <button title="Receiver, updates and security settings" @onclick="() => Navigation.ShowSettings(true)"><span class="icon" aria-hidden="true">&#xE713;</span> Settings</button>
+        </div>
+
+        <UpdateNotice />
+        @if (Saver.Error.Length > 0)
+        {
+            <p class="error" role="alert">Settings could not be saved, so changes last until AirPlay Server closes. @Saver.Error</p>
+        }
+
+        @if (Receiver.Connected)
+        {
+            <button @onclick="Receiver.Disconnect">Disconnect</button>
+        }
+        else
+        {
+            @if (Receiver.Status == ReceiverStatus.BonjourUnavailable && !Receiver.JustDisconnected)
+            {
+                <button class="accent" title="Requires administrator permission" disabled="@Troubleshooting.RestartingBonjour"
+                        @onclick="Troubleshooting.RestartBonjourAsync">Restart Bonjour service</button>
+                @if (Troubleshooting.BonjourError.Length > 0)
+                {
+                    <p class="error" role="alert">@Troubleshooting.BonjourError</p>
+                }
+            }
+            @if (Troubleshooting.FirewallProblem)
+            {
+                <section class="card notice" aria-label="Windows Firewall">
+                    <span class="icon" aria-hidden="true">&#xE7BA;</span>
+                    <div>
+                        <strong>@FirewallText.Title</strong>
+                        <p>@FirewallText.Detail</p>
+                        @if (Troubleshooting.FirewallError.Length > 0)
+                        {
+                            <p class="error" role="alert">@Troubleshooting.FirewallError</p>
+                        }
+                    </div>
+                    <button disabled="@Troubleshooting.ChangingFirewall" @onclick="Troubleshooting.FixFirewallAsync">@FirewallText.Action</button>
+                </section>
+            }
+        }
+    </div>
+</main>
+
+@code {
+    private static readonly string Program = System.IO.Path.GetFileName(Environment.ProcessPath) ?? "this app";
+
+    private string Sender => Receiver.SenderName.Length > 0 ? Receiver.SenderName : "the device";
+
+    private string StatusText => Receiver.Connected ? "Connected" : Receiver.Status switch
+    {
+        ReceiverStatus.Ready => "Ready",
+        ReceiverStatus.Starting => "Starting",
+        ReceiverStatus.BonjourUnavailable => "Waiting for Bonjour",
+        _ => "Offline",
+    };
+
+    private string StatusClass => Receiver.Connected || Receiver.Status == ReceiverStatus.Ready ? "ok"
+        : Receiver.Status == ReceiverStatus.Starting ? "" : "bad";
+
+    private (string Title, string Detail) Text => Receiver switch
+    {
+        { PlayingAudioOnly: true } => ($"Playing audio from {Sender}", "Start Screen Mirroring on the device to show its screen."),
+        { Connected: true, Paused: true } => ("Mirroring paused", "The video comes back on its own when the device resumes, for example after it is unlocked."),
+        { Connected: true } => ($"Connecting to {Sender}", "Waiting for the first video frame."),
+        { JustDisconnected: true } => (Receiver.SenderName.Length > 0 ? $"{Receiver.SenderName} disconnected" : "Disconnected", "Waiting for another device."),
+        _ => Receiver.Status switch
+        {
+            ReceiverStatus.Ready => ("Waiting for a device", "Open Screen Mirroring on your Apple device and choose the receiver below."),
+            ReceiverStatus.Starting => ("Starting receiver", "Registering with Bonjour."),
+            ReceiverStatus.BonjourUnavailable => ("Receiver unavailable", "Bonjour is not responding. Restart it to make the receiver available again."),
+            ReceiverStatus.PortInUse => ("Receiver unavailable", "Another app is using the AirPlay ports (5001 and 7001). The receiver starts on its own once that app is closed."),
+            _ => ("Receiver unavailable", "The receiver could not start. It keeps trying on its own."),
+        },
+    };
+
+    private (string Title, string Detail, string Action) FirewallText => Troubleshooting.Firewall switch
+    {
+        FirewallStatus.PublicNetwork => ("This network is set to Public",
+            "Windows Firewall blocks devices on public networks. Set this network to Private if you trust it.", "Network settings"),
+        FirewallStatus.BlockedByRule => ("A Windows Firewall rule blocks the receiver",
+            $"Devices can see this PC but cannot connect. Remove the inbound rules that block {Program}.", "Firewall rules"),
+        _ => ("Windows Firewall is blocking the receiver",
+            "Devices can see this PC but cannot connect.", "Allow"),
+    };
+}

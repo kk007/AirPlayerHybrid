@@ -24,13 +24,8 @@ internal static unsafe partial class Win32
     public const int WmszBottomRight = 8;
 
     private const uint SwpNoSize = 0x0001;
-    private const uint SwpNoMove = 0x0002;
-    private const uint SwpFrameChanged = 0x0020;
     private const int SwShowMinNoActive = 7;
     private const int WpfRestoreToMaximized = 0x0002;
-    private const int GwlStyle = -16;
-    private const int WsMaximizeBox = 0x00010000;
-    private const int WsMinimizeBox = 0x00020000;
     private const int SmXVirtualScreen = 76;
     private const int SmYVirtualScreen = 77;
     private const int SmCxVirtualScreen = 78;
@@ -123,13 +118,6 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll")]
     private static partial int GetSystemMetrics(int index);
 
-    // The style is a 32-bit value, so these also serve 64-bit processes.
-    [LibraryImport("user32.dll", EntryPoint = "GetWindowLongW")]
-    private static partial int GetWindowLong(nint window, int index);
-
-    [LibraryImport("user32.dll", EntryPoint = "SetWindowLongW")]
-    private static partial int SetWindowLong(nint window, int index, int value);
-
     public static Rect GetWorkArea(nint window)
     {
         MonitorInfo info = new() { Size = sizeof(MonitorInfo) };
@@ -195,13 +183,5 @@ internal static unsafe partial class Win32
         int x = Math.Max(left, Math.Min(rect.Left, right - rect.Width));
         int y = Math.Max(top, Math.Min(rect.Top, bottom - rect.Height));
         SetWindowPos(window, 0, x, y, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
-    }
-
-    // For a dialog that can be resized but, like any dialog, has no Minimize
-    // or Maximize button.
-    public static void RemoveMinimizeAndMaximize(nint window)
-    {
-        SetWindowLong(window, GwlStyle, GetWindowLong(window, GwlStyle) & ~(WsMinimizeBox | WsMaximizeBox));
-        SetWindowPos(window, 0, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
     }
 }

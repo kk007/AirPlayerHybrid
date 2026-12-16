@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -20,16 +20,35 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- CI sets the release tag's version; local builds stay 0.0.0 and skip update checks. -->
     <Version>0.0.0</Version>
+    <!-- The GitHub repository ("owner/name") whose releases update this build. CI
+         sets it to the one it runs in; without it there are no update checks. -->
+    <UpdateRepository></UpdateRepository>
+    <SelfContained>false</SelfContained>
+    <!-- The page is read from disk, so compressed copies would only take up space. -->
+    <CompressionEnabled>false</CompressionEnabled>
   </PropertyGroup>
 
   <!-- Build next to AirPlayCore.dll and the other native DLLs. -->
   <PropertyGroup Condition="'$(Platform)' == 'x64'">
     <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <OutputPath>$(MSBuildThisFileDirectory)..\x64\$(Configuration)\</OutputPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Platform)' == 'x86'">
     <PlatformTarget>x86</PlatformTarget>
+    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
     <OutputPath>$(MSBuildThisFileDirectory)..\$(Configuration)\</OutputPath>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AirPlayServerTests" />
+    <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Stay on 9.0.x: the 10.0 package hosts WebView2CompositionControl, whose
+         content flickers while the window is resized (dotnet/wpf#11291). -->
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" Version="[9.0.120]" />
+  </ItemGroup>
 
 </Project>

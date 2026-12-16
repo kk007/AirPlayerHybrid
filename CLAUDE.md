@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build Commands
 
-Visual Studio 2026 (v145 toolset) for the native projects, Windows 10 SDK, and the .NET 10 SDK for the WPF app.
+Visual Studio 2026 (v145 toolset) for the native projects, Windows 10 SDK, and the .NET 10 SDK for the app.
 
 ```
 # From Visual Studio
@@ -24,12 +24,14 @@ Output: `x64\Debug\AirPlayServer.exe`
 
 - When replacing or superseding code/files, always delete the old unused code/files. Never leave dead code or replaced files behind.
 
-**Build dependency chain**: AirPlayLib (static lib) → airplay2dll (DLL) → AirPlayCore (DLL) → AirPlayServer (WPF exe). dnssd builds independently. The C# project depends on AirPlayCore through solution dependencies, not a ProjectReference.
+**Build dependency chain**: AirPlayLib (static lib) → airplay2dll (DLL) → AirPlayCore (DLL) → AirPlayServer (Blazor Hybrid/WPF exe). dnssd builds independently. The C# project depends on AirPlayCore through solution dependencies, not a ProjectReference.
 
 ### Runtime files
 
 Everything lands in `x64\<Configuration>\` (x86: `<Configuration>\`):
-- `AirPlayServer.exe`, `AirPlayServer.dll`, `.runtimeconfig.json`, `.deps.json` (WPF app, needs the .NET 10 Desktop Runtime)
+- `AirPlayServer.exe`, `AirPlayServer.dll`, `.runtimeconfig.json`, `.deps.json` (needs the .NET 10 Desktop Runtime and the WebView2 Runtime)
+- `Microsoft.AspNetCore.*`, `Microsoft.Extensions.*`, `Microsoft.Web.WebView2.*`, `WebView2Loader.dll`
+- `wwwroot\` only after publishing; a build reads it from the source tree, so a build output folder cannot be moved to another PC
 - `AirPlayCore.dll`, `airplay2dll.dll`, `dnssd.dll`
 - `SDL2.dll`, `avcodec-62.dll`, `avutil-60.dll`, `swscale-9.dll` (minimal LGPL FFmpeg 8.1.2)
 - `msys-2.0.dll` (MSYS2 runtime, required by libplist)
@@ -38,13 +40,19 @@ AirPlayCore's post-build step copies SDL2, FFmpeg and plist DLLs.
 
 ### Releases
 
-Pushing a `vX.Y.Z` tag makes CI build with `/p:Version=X.Y.Z`, package `AirPlayServer-Portable-x64.zip` and the Inno Setup installer `AirPlayServer-Setup-x64.exe` (`installer/AirPlayServer.iss`), attest both and publish the release. Untagged builds are version 0.0.0; the in-app update check (`UpdateChecker.cs`, GitHub latest-release API) skips them.
+Pushing a `vX.Y.Z` tag makes CI build with `/p:Version=X.Y.Z`, package `AirPlayServer-Portable-x64.zip` and the Inno Setup installer `AirPlayServer-Setup-x64.exe` (`installer/AirPlayServer.iss`), attest both and publish the release. Untagged builds are version 0.0.0; the in-app update check (`UpdateChecker.cs`, GitHub latest-release API) skips them. CI passes `/p:UpdateRepository=<owner>/<name>`, so a build only ever updates from the repository that published it.
 
 ### Build Caveats
 
 - airplay2dll links `libplist.a` from a hardcoded MSYS2 path (`C:\msys64\mingw32\lib\gcc\i686-w64-mingw32\9.2.0`). CI creates the directory.
 - `legacy_stdio_definitions.lib` is linked for CRT compatibility.
 - The C# project uses `TreatWarningsAsErrors`.
+- `Microsoft.AspNetCore.Components.WebView.Wpf` is pinned to 9.0.x: 10.0 hosts WebView2CompositionControl, which flickers while resizing (dotnet/wpf#11291).
+- The update helper runs from a temporary copy of `UpdateInstaller.HelperFiles` only. Nothing on the `--apply-update` path may need another assembly.
+
+## Tests
+
+`dotnet test tests/AirPlayServerTests/AirPlayServerTests.csproj -p:Platform=x64` covers the services. `tests/UpdateTests` exercises the updater on disposable copies of a Release build.
 
 ## Architecture Overview
 
@@ -55,14 +63,15 @@ Pushing a `vX.Y.Z` tag makes CI build with `/p:Version=X.Y.Z`, package `AirPlayS
 | **AirPlayLib** | Static lib | C | AirPlay 2 protocol: RAOP, pairing, crypto, audio decoding (AAC via FFmpeg, ALAC via Apple's decoder in `lib/alac`, chosen by the SETUP `ct`) |
 | **airplay2dll** | DLL | C++ | Wraps AirPlayLib + FFmpeg H.264 decoding, exports `fgServerStart*/Stop/Scale` |
 | **AirPlayCore** | DLL | C++ | Receiver, SDL2 video renderer, audio output; flat C API in `AirPlayCore.h` |
-| **AirPlayServer** | WinExe | C# / WPF (.NET 10) | All UI: windows, settings, PIN prompt, tray, fullscreen, picture in picture |
+| **AirPlayServer** | WinExe | C# / Blazor Hybrid in WPF (.NET 10) | All UI. WPF: window, video host, PIN prompt, tray, fullscreen, picture in picture. Blazor: home, session controls, settings, diagnostics |
+| **AirPlayServerTests** | xUnit | C# | Unit tests for `AirPlayServer/Services` |
 | **dnssd** | DLL | C | mDNS/Bonjour, exports `DNSService*` |
 | **MirrorSimAdapter** | Console exe | C++ | Headless JSONL adapter used by CI |
 | **AirPlayLibSmokeTests** | Console exe | C | AAC-ELD decoder smoke test |
 
 ### Entry Point
 
-`AirPlayServer/App.xaml.cs` → `OnStartup`: debug log (`--debug`), Bonjour check (`ap_check_bonjour`), host name, `Settings.Load()`, `MainWindow.StartReceiver()` (calls `ap_start` with the window's HWND), then shows the window unless `--tray`. `--minimized` starts minimized.
+`AirPlayServer/App.xaml.cs` → `OnStartup`: debug log (`--debug`), WebView2 check, Bonjour check (`ap_check_bonjour`), host name, `Settings.Load()`, `MainWindow.StartReceiver()` (calls `ap_start` with the window's HWND), then shows the window unless `--tray`. `--minimized` starts minimized.
 
 ### UI ↔ native boundary (`AirPlayCore/AirPlayCore.h`, mirrored by `AirPlayServer/Native.cs`)
 
@@ -73,7 +82,7 @@ Pushing a `vX.Y.Z` tag makes CI build with `/p:Version=X.Y.Z`, package `AirPlayS
 
 ### Threading Model
 
-- **WPF UI thread**: all windows, settings, tray. Calls every `ap_*` export.
+- **WPF UI thread**: all windows, services, tray and Blazor rendering. Calls every `ap_*` export.
 - **Render thread** (AirPlayCore): owns SDL. Creates the video child window (`AirPlayCoreVideo`, parented to the WPF window, PerMonitorV2), `SDL_CreateWindowFrom`, renderer, clean feed; runs `CSDLPlayer::loopEvents`. WPF hosts the child through `VideoHost` (HwndHost).
 - **Network/decoder threads** (airplay2dll): `outputVideo`, `outputAudio`, `setConnected`, `requestPinApproval`.
 - **SDL audio thread**: `sdlAudioCallback`.
@@ -114,7 +123,12 @@ Network → raop.c/airplay.c → FgAirplayChannel (FFmpeg H.264→YUV420P)
 
 ## UI
 
-WPF Fluent theme (`ThemeMode="System"` in `App.xaml`, follows light/dark). Shared styles in `App.xaml`: `Card`, `SectionHeader`, `Description`, `Warning`, `ToggleSwitch` (CheckBox template; the Fluent theme has switch brushes but no switch style). Use theme brushes via `DynamicResource`, not hard-coded colors.
+The video (`VideoHost`) and the web view are native child windows. They always sit side by side; nothing can be drawn over either of them.
+
+- `Components/`: Blazor pages. `Main.razor` picks the page; `SessionComponent` re-renders on any service's `Changed` event.
+- `Services/`: state and logic, only used on the UI thread. Native calls and system access are behind interfaces that the tests replace.
+- `wwwroot/app.css`: colors are variables with `light-dark()`; use those, not hard-coded colors. `app.js` forwards shortcut keys to `MainWindow.HandleShortcut`.
+- The PIN prompt stays in WPF because it has its own capture exclusion. It uses the WPF Fluent theme and the styles in `App.xaml`.
 
 | Key | Action |
 |-----|--------|
@@ -122,7 +136,7 @@ WPF Fluent theme (`ThemeMode="System"` in `App.xaml`, follows light/dark). Share
 | Ctrl+Shift+H | Toggle capture privacy |
 | P | Toggle picture in picture |
 | F / double-click | Toggle fullscreen (Esc exits) |
-| F1 | Diagnostics window |
+| F1 | Diagnostics panel |
 | R | Rotate 90° |
 
 ## Key Constants

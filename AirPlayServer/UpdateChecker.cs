@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -17,16 +18,19 @@ internal sealed record UpdateInfo(Version Version, string Notes)
 
 internal static class UpdateChecker
 {
-    private const string Repository = "xenos1337/AirPlayServer";
-    private const string LatestReleaseUrl = "https://api.github.com/repos/" + Repository + "/releases/latest";
-    internal const string Releases = "https://github.com/" + Repository + "/releases";
+    // "owner/name" of the repository that published this build; CI sets it.
+    private static readonly string Repository = Assembly.GetExecutingAssembly()
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(data => data.Key == "UpdateRepository")?.Value ?? "";
+    private static readonly string LatestReleaseUrl = $"https://api.github.com/repos/{Repository}/releases/latest";
+    internal static readonly string Releases = $"https://github.com/{Repository}/releases";
     private static readonly HttpClient Client = new() { MaxResponseContentBufferSize = 1024 * 1024 };
 
     // CI only publishes x64 packages. Local builds stay at 0.0.0.
     public static Version CurrentVersion { get; } = new(
         Assembly.GetExecutingAssembly().GetName().Version!.ToString(3));
 
-    public static bool IsReleaseBuild => CurrentVersion > new Version(0, 0, 0) &&
+    public static bool IsReleaseBuild => CurrentVersion > new Version(0, 0, 0) && Repository.Length > 0 &&
         RuntimeInformation.ProcessArchitecture == Architecture.X64;
 
     static UpdateChecker()
