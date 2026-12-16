@@ -4,6 +4,13 @@ AirPlayServer receives AirPlay video, audio, and screen mirroring on Windows.
 
 Its interface is a Blazor Hybrid app in a WPF window. It is based on [xenos1337/AirPlayServer](https://github.com/xenos1337/AirPlayServer), an updated fork of [fingergit/airplay2-win](https://github.com/fingergit/airplay2-win).
 
+## Documentation
+
+- [User manual](docs/user-manual.md): install, connect, settings and solving problems
+- [Development guide](docs/development-guide.md): build, change, test and release
+- [Project plan](docs/project-plan.md): goals, decisions, status and what is left
+- [How AirPlay Server works](how-it-works.md)
+
 ## Main Screen
 <div align="center">
     <img width="760" src="docs/images/home.png" alt="Home screen waiting for a device" />
@@ -136,8 +143,8 @@ You can change the preset from the session controls while video is playing.
 
 | Preset | FPS | Scaling | Intended use |
 |--------|-----|---------|--------------|
-| Best | 30 | Best available | Sharpest image |
-| Balanced | 60 | Best available | Default setting |
+| 30 fps | 30 | Best available | Sharpest image |
+| 60 fps | 60 | Best available | Default setting |
 | Low latency | 60 | Linear | Fastest response |
 
 ## Troubleshooting
